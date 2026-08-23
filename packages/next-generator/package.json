@@ -1,0 +1,19 @@
+{
+  "name": "@arbitrat/next-generator",
+  "version": "1.0.0",
+  "description": "Opinionated Next.js generator used by @arbitrat/cli.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "files": ["src", "templates", "README.md"],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@arbitrat/core": "workspace:*"
+  }
+}

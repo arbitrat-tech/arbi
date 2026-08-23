@@ -1,0 +1,28 @@
+{
+  "name": "@arbitrat/cli",
+  "version": "1.0.0",
+  "description": "Arbitrat workspace CLI. Opinionated generators for Arbitrat engineers.",
+  "type": "module",
+  "bin": {
+    "arbi": "./src/bin.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "files": ["src", "README.md"],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@arbitrat/core": "workspace:*",
+    "@arbitrat/nest-generator": "workspace:*",
+    "@arbitrat/next-generator": "workspace:*",
+    "@clack/prompts": "^0.11.0",
+    "commander": "^14.0.0",
+    "picocolors": "^1.1.1",
+    "tsx": "^4.20.5"
+  }
+}

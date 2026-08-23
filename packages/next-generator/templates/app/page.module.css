@@ -1,0 +1,66 @@
+.page {
+  box-sizing: border-box;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 4.5rem 0 3rem;
+  justify-content: center;
+}
+
+.eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #737373;
+}
+
+.brand {
+  margin: 0;
+  font-family: var(--font-zain), "Zain", serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #171717;
+}
+
+.tagline {
+  margin: 0.35rem 0 1.5rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: #525252;
+}
+
+.lede {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: #404040;
+}
+
+.section {
+  margin-top: 1.5rem;
+}
+
+.heading {
+  margin: 0 0 0.4rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #171717;
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: #404040;
+}
+
+.list code {
+  font-size: 0.78em;
+}

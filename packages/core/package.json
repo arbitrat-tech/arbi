@@ -1,0 +1,19 @@
+{
+  "name": "@arbitrat/core",
+  "version": "1.0.0",
+  "description": "Shared TypeScript primitives for Arbitrat generators.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "files": ["src", "README.md"],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "execa": "^9.6.0"
+  }
+}
