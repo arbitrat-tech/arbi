@@ -1,9 +1,62 @@
 # @arbitrat/nest-generator
 
-Generates an Arbitrat NestJS service (standalone) or `apps/api` inside a pnpm workspace.
+Generates an Arbitrat NestJS service: a standalone npm app, or `apps/api` inside a pnpm workspace when `@arbitrat/cli` pairs it with Next.
 
-Add-ons: Prisma, Redis, Docker, Sentry. Jest ships with the Nest CLI baseline.
+This is the API half of `arbi create workspace`. Persistence belongs here, not in the Next.js app, once both exist. We are not subtle about that, and we will not pretend otherwise in a README.
 
-Start from [`src/index.ts`](./src/index.ts).
+Opinionated for Arbitrat engineers. [arbitrat.org](https://arbitrat.org)
 
-Opinionated for Arbitrat engineers. Persistence belongs here, not in Next.js. [arbitrat.org](https://arbitrat.org)
+## Install
+
+```bash
+npm install @arbitrat/nest-generator
+```
+
+Depends on `@arbitrat/core`. Node.js 20+. Ships TypeScript source.
+
+Most people should use the CLI instead:
+
+```bash
+npm install -g @arbitrat/cli
+arbi create workspace
+```
+
+## What it generates
+
+Starts from `@nestjs/cli` (`nest new`, TypeScript, strict), then applies the Arbitrat overlay:
+
+- Infisical-wrapped scripts and Husky (unless you skip hooks)
+- Prettier
+- A users feature module (`src/modules/users`) as the pattern to copy, not a product
+- HTTP default port **3001** (so it can sit next to Next on 3000 without an argument)
+- Optional `packages/contracts` dependency when generated as workspace `apps/api`
+
+Jest already comes with the Nest CLI baseline. The Jest add-on makes the Arbitrat extras explicit.
+
+## Add-ons
+
+| Id | Name | Notes |
+| --- | --- | --- |
+| `jest` | Jest | Jest + ts-jest + a smoke spec |
+| `prisma` | Prisma | Prisma + Postgres, global `PrismaModule`, repositories |
+| `redis` | Redis | `RedisService` |
+| `docker` | Docker | Production Dockerfile (`node dist/main.js`) |
+| `sentry` | Sentry | `@sentry/node` via `src/instrument.ts` |
+
+Add-ons live in [`src/addons.ts`](./src/addons.ts) until they earn their own files.
+
+## Programmatic use
+
+```ts
+import { generateNestApp } from "@arbitrat/nest-generator";
+
+await generateNestApp({
+  projectName: "api",
+  targetDir: "./api",
+  selectedAddons: ["prisma", "sentry"],
+});
+```
+
+Optional flags: `packageManager` (`npm` | `pnpm`), `skipGit`, `skipHusky`, `skipInstall`, `contractsPackage` (workspace name of shared types).
+
+Entry: [`src/index.ts`](./src/index.ts).
