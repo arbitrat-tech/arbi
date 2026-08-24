@@ -1,6 +1,6 @@
 {
   "name": "@arbitrat/nest-generator",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Opinionated NestJS generator used by @arbitrat/cli.",
   "type": "module",
   "exports": {

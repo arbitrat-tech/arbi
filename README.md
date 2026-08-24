@@ -87,7 +87,7 @@ pnpm arbi create workspace
 pnpm arbi create workspace my-app
 ```
 
-`pnpm arbi` runs the workspace CLI binary, so `-v` prints only `1.0.0`.
+`pnpm arbi` runs the workspace CLI binary, so `-v` prints only `1.0.1`.
 
 There is no build step. Packages expose TypeScript (`src/*.ts`) directly.
 
