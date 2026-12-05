@@ -1,6 +1,6 @@
 {
   "name": "@arbitrat/cli",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Arbitrat workspace CLI. Opinionated generators for Arbitrat engineers.",
   "type": "module",
   "bin": {
@@ -27,6 +27,7 @@
     "@arbitrat/next-generator": "workspace:*",
     "@clack/prompts": "^0.11.0",
     "commander": "^14.0.0",
+    "execa": "^9.6.0",
     "picocolors": "^1.1.1",
     "tsx": "^4.20.5"
   }

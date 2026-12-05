@@ -4,6 +4,10 @@
  * and rewrite CLI dependencies to file:./vendor/... so npm installers
  * never need those packages on the registry.
  *
+ * npm does not reliably install nested deps of in-tarball `file:` packages,
+ * so external runtime deps from vendored packages (e.g. execa from core)
+ * are hoisted onto the CLI package.json for install.
+ *
  * Local development keeps workspace:* (restored by --clean / postpack).
  */
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -52,14 +56,25 @@ async function rewriteVendorPackageJson(vendorPkgPath) {
   const raw = await readFile(vendorPkgPath, "utf8");
   const pkg = JSON.parse(raw);
   delete pkg.private;
+  const hoisted = {};
   if (pkg.dependencies) {
+    const nextDeps = {};
     for (const [dep, spec] of Object.entries(pkg.dependencies)) {
-      if (dep === "@arbitrat/core" && String(spec).startsWith("workspace:")) {
-        pkg.dependencies[dep] = "file:../core";
+      if (dep.startsWith("@arbitrat/")) {
+        if (dep === "@arbitrat/core") {
+          nextDeps[dep] = "file:../core";
+        } else {
+          nextDeps[dep] = spec;
+        }
+        continue;
       }
+      // External deps are installed on the CLI root instead.
+      hoisted[dep] = spec;
     }
+    pkg.dependencies = nextDeps;
   }
   await writeFile(vendorPkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+  return hoisted;
 }
 
 async function vendor() {
@@ -70,6 +85,7 @@ async function vendor() {
 
   await mkdir(vendorRoot, { recursive: true });
 
+  const hoisted = {};
   for (const entry of VENDORS) {
     const srcRoot = path.join(repoRoot, "packages", entry.dir);
     const destRoot = path.join(vendorRoot, entry.dir);
@@ -79,7 +95,7 @@ async function vendor() {
       const to = path.join(destRoot, item);
       await cp(from, to, { recursive: true });
     }
-    await rewriteVendorPackageJson(path.join(destRoot, "package.json"));
+    Object.assign(hoisted, await rewriteVendorPackageJson(path.join(destRoot, "package.json")));
     console.log(`Vendored ${entry.name} -> vendor/${entry.dir}`);
   }
 
@@ -88,6 +104,12 @@ async function vendor() {
   pkg.dependencies["@arbitrat/next-generator"] = "file:./vendor/next-generator";
   pkg.dependencies["@arbitrat/nest-generator"] = "file:./vendor/nest-generator";
   pkg.dependencies["@arbitrat/go-generator"] = "file:./vendor/go-generator";
+  for (const [dep, spec] of Object.entries(hoisted)) {
+    if (!pkg.dependencies[dep]) {
+      pkg.dependencies[dep] = spec;
+      console.log(`Hoisted runtime dep ${dep}@${spec}`);
+    }
+  }
   const files = new Set(pkg.files ?? ["src", "README.md"]);
   files.add("vendor");
   pkg.files = [...files];

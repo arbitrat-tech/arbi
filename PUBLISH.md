@@ -35,7 +35,7 @@ pnpm test
 
 ## Publish
 
-CLI is currently at `1.2.0`.
+CLI is currently at `1.2.1`.
 
 ```bash
 pnpm install
@@ -64,9 +64,9 @@ arbi -v
 Tag:
 
 ```bash
-git tag v1.2.0
+git tag v1.2.1
 git push origin HEAD
-git push origin v1.2.0
+git push origin v1.2.1
 ```
 
 ## Updates (later versions)
@@ -95,5 +95,6 @@ git push origin v1.2.0
 | `ENEEDAUTH` / 403 on `@arbitrat/cli` | Org membership or 2FA OTP |
 | `You cannot publish over the previously published version` | Bump CLI `version` |
 | Install tries to fetch `@arbitrat/core` from npm | Confirm tarball contains `vendor/` and deps are `file:./vendor/...` |
+| `Cannot find package 'execa'` (or similar) | Republish after ensuring prepack hoists vendor runtime deps onto the CLI; reinstall globally |
 | Dirty `package.json` after a failed pack | `node packages/cli/scripts/vendor-workspace.mjs --clean` |
 | Engineers still on the old CLI | `npm install -g @arbitrat/cli@latest` |
