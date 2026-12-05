@@ -14,7 +14,9 @@ For local installation and environment setup, see [SETUP.md](./SETUP.md).
 | --- | --- |
 | [SETUP.md](./SETUP.md) | Local development, Infisical, and how to run the API |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Controllers, services, repositories, and persistence |
-| [docs/ENVIRONMENT.md](./docs/ENVIRONMENT.md) | Environment variable registry (added when add-ons need it) |
+| [docs/CACHING.md](./docs/CACHING.md) | API / Redis caching conventions |
+| [docs/ENVIRONMENT.md](./docs/ENVIRONMENT.md) | Environment variable registry |
+| [docs/CHANGELOG.md](./docs/CHANGELOG.md) | Notable features, fixes, and architectural changes |
 
 Read the relevant document before implementing work in that area. Keep those documents updated when behaviour or conventions change.
 
@@ -122,7 +124,7 @@ Do not annotate unchanged code. Every annotation must reference the correct auth
 
 - Do not create new Infisical secrets yourself. Ask an authorized administrator to create the variable and grant your token access.
 - Never store, share, or commit secret values.
-- When a new variable is introduced, document it (name and purpose) before deploying.
+- When a new variable is introduced, update [docs/ENVIRONMENT.md](./docs/ENVIRONMENT.md) (name and purpose) before deploying.
 
 Setup details for the local Infisical token are in [SETUP.md](./SETUP.md).
 
@@ -172,12 +174,20 @@ Example: `#123 Fix user list pagination`
 
 ---
 
+## Changelog
+
+Record meaningful features, fixes, and architectural changes in [docs/CHANGELOG.md](./docs/CHANGELOG.md) using the issue-oriented format.
+
+Cache decisions belong in [docs/CACHING.md](./docs/CACHING.md).
+
+---
+
 ## Definition of Done
 
 A change is complete when:
 
 - Requirements are satisfied and existing behaviour is preserved unless intentionally changed
 - Code follows repository conventions and TypeScript checks pass
-- Relevant documentation is updated
+- Relevant documentation under `docs/` is updated (`ENVIRONMENT`, `CACHING`, `CHANGELOG` when applicable)
 - Persistence stays behind repositories
 - Secrets remain in Infisical, not in git

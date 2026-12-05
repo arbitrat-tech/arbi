@@ -8,10 +8,11 @@ export async function applyNestOverlay(options: {
   packageJson: PackageJsonManager;
   projectName: string;
   packageManagerName: PackageManagerName;
+  port: number;
   skipHusky: boolean;
   contractsPackage?: string;
 }): Promise<void> {
-  const { filesystem, packageJson, projectName, skipHusky, contractsPackage } = options;
+  const { filesystem, packageJson, projectName, port, skipHusky, contractsPackage } = options;
   const name = toPackageName(projectName);
 
   packageJson.addDependency("dotenv", "^16.4.7");
@@ -71,7 +72,9 @@ export async function applyNestOverlay(options: {
     const main = await filesystem.read("src/main.ts");
     await filesystem.write(
       "src/main.ts",
-      main.replace(/process\.env\.PORT \?\? 3000/g, "process.env.PORT ?? 3001"),
+      main
+        .replace(/process\.env\.PORT \?\? 3000/g, `process.env.PORT ?? ${port}`)
+        .replace(/process\.env\.PORT \?\? 3001/g, `process.env.PORT ?? ${port}`),
     );
   }
 
@@ -80,7 +83,7 @@ export async function applyNestOverlay(options: {
   ).replaceAll("{{PROJECT_NAME}}", name);
   await filesystem.write("CONTRIBUTING.md", contributing);
 
-  await filesystem.write(".env", "INFISICAL_TOKEN=\nPORT=3001\n");
+  await filesystem.write(".env", `INFISICAL_TOKEN=\nPORT=${port}\n`);
   await filesystem.write(
     "README.md",
     `# ${name}
@@ -102,21 +105,32 @@ HTTP adapters live in controllers. Business rules live in services. Persistence 
 
 Example feature: \`src/modules/users/\` (\`user.schema.ts\` → \`user.repository.ts\` → \`user.service.ts\` → \`user.controller.ts\`).
 
+Related docs: [CACHING.md](./CACHING.md), [ENVIRONMENT.md](./ENVIRONMENT.md), [CHANGELOG.md](./CHANGELOG.md).
+
 Contribution workflow: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 <!-- GENERATED:ADDONS:START -->
 <!-- GENERATED:ADDONS:END -->
 `,
   );
+
+  for (const doc of ["CACHING.md", "CHANGELOG.md", "ENVIRONMENT.md"] as const) {
+    let contents = await readFile(nestTemplatePath("docs", doc), "utf8");
+    contents = contents.replaceAll("{{PORT}}", String(port));
+    await filesystem.write(`docs/${doc}`, contents);
+  }
+
   await filesystem.write(
     "SETUP.md",
     `# Setup
 
 1. Put \`INFISICAL_TOKEN\` in \`.env\` (never commit it).
 2. Install dependencies (\`@infisical/cli\` is included).
-3. Run \`npm run start:dev\` (or \`pnpm start:dev\` in a workspace). The API listens on port **3001** (Next.js stays on **3000**).
+3. Run \`npm run start:dev\` (or \`pnpm start:dev\` in a workspace). The API listens on port **${port}**.
 
 Standards and module layout: [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+Environment registry: [docs/ENVIRONMENT.md](./docs/ENVIRONMENT.md). Caching: [docs/CACHING.md](./docs/CACHING.md). Changelog: [docs/CHANGELOG.md](./docs/CHANGELOG.md).
 
 <!-- GENERATED:ADDONS:START -->
 <!-- GENERATED:ADDONS:END -->

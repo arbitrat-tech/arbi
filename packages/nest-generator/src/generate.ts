@@ -20,6 +20,7 @@ export interface GenerateNestOptions {
   projectName: string;
   targetDir: string;
   selectedAddons: string[];
+  port?: number;
   packageManager?: PackageManagerName;
   skipGit?: boolean;
   skipHusky?: boolean;
@@ -91,6 +92,7 @@ export async function generateNestApp(options: GenerateNestOptions): Promise<voi
       packageJson,
       projectName,
       packageManagerName,
+      port: options.port ?? 3001,
       skipHusky: options.skipHusky === true,
       contractsPackage: options.contractsPackage,
     });

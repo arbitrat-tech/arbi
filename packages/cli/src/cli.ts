@@ -5,11 +5,13 @@ import { Command } from "commander";
 import { createRequire } from "node:module";
 import path from "node:path";
 import pc from "picocolors";
-import { GeneratorError } from "@arbitrat/core";
+import { GeneratorError, toPackageName, type CssStrategy } from "@arbitrat/core";
 import { generateNextApp, createAddonsRegistry } from "@arbitrat/next-generator";
 import { generateNestApp } from "@arbitrat/nest-generator";
+import { generateGoApp, type GoHttpFramework } from "@arbitrat/go-generator";
 import { generateWorkspace } from "./workspace.js";
-import type { CssStrategy } from "@arbitrat/core";
+import { formatProgress, StepProgress } from "./progress.js";
+import type { AppKind, AppSpec, WorkspaceLayout } from "./types.js";
 
 function handleCancel(value: unknown): void {
   if (p.isCancel(value)) {
@@ -19,7 +21,7 @@ function handleCancel(value: unknown): void {
 }
 
 async function promptAddons(
-  kind: "next" | "nest",
+  kind: "next" | "nest" | "golang",
   options: { hideIds?: string[] } = {},
 ): Promise<{
   selected: string[];
@@ -27,15 +29,28 @@ async function promptAddons(
 }> {
   const registry = createAddonsRegistry();
   const hideIds = new Set(options.hideIds ?? []);
+
   const addons =
     kind === "next"
       ? registry.list().filter((addon) => !hideIds.has(addon.id))
-      : [
-          { id: "jest", name: "Jest", description: "Unit testing with Jest and ts-jest" },
-          ...registry
-            .list()
-            .filter((addon) => ["prisma", "redis", "docker", "sentry"].includes(addon.id)),
-        ];
+      : kind === "nest"
+        ? [
+            { id: "jest", name: "Jest", description: "Unit testing with Jest and ts-jest" },
+            ...registry
+              .list()
+              .filter((addon) => ["prisma", "redis", "docker", "sentry"].includes(addon.id)),
+          ]
+        : [
+            {
+              id: "sqlc",
+              name: "sqlc",
+              description: "Postgres access with sqlc + golang-migrate",
+            },
+            { id: "redis", name: "Redis", description: "go-redis client helper" },
+            { id: "docker", name: "Docker", description: "Multi-stage production Dockerfile" },
+            { id: "test", name: "Go test", description: "Smoke unit test for the users service" },
+            { id: "sentry", name: "Sentry", description: "sentry-go instrumentation" },
+          ];
 
   p.note(
     [
@@ -79,6 +94,190 @@ async function promptAddons(
   return { selected: selectedAddons, addonConfig };
 }
 
+async function promptAppKind(): Promise<AppKind> {
+  const kind = await p.select({
+    message: "App type",
+    options: [
+      { value: "next", label: "Next.js" },
+      { value: "nest", label: "NestJS" },
+      { value: "golang", label: "Golang" },
+    ],
+  });
+  handleCancel(kind);
+  return kind as AppKind;
+}
+
+async function promptGoHttpFramework(): Promise<GoHttpFramework> {
+  const framework = await p.select({
+    message: "Go HTTP framework",
+    options: [
+      { value: "chi", label: "chi + sqlc" },
+      { value: "gin", label: "gin + sqlc" },
+    ],
+  });
+  handleCancel(framework);
+  return framework as GoHttpFramework;
+}
+
+async function promptAppName(existing: string[]): Promise<string> {
+  const taken = new Set(existing.map((name) => toPackageName(name)));
+  const name = await p.text({
+    message: "App name",
+    placeholder: "web",
+    validate: (value) => {
+      const trimmed = value.trim();
+      if (!trimmed) return "Name is required";
+      const pkg = toPackageName(trimmed);
+      if (!pkg) return "Name must contain letters or numbers";
+      if (taken.has(pkg)) return `App "${pkg}" already added`;
+      return undefined;
+    },
+  });
+  handleCancel(name);
+  return toPackageName(String(name).trim());
+}
+
+function nextPort(apps: AppSpec[]): number {
+  const nextApps = apps.filter((app) => app.kind === "next");
+  return 3000 + nextApps.length;
+}
+
+function apiPort(apps: AppSpec[]): number {
+  const apis = apps.filter((app) => app.kind === "nest" || app.kind === "golang");
+  return 3001 + apis.length;
+}
+
+async function promptAppConfig(
+  kind: AppKind,
+  appsSoFar: AppSpec[],
+  options: { hideNextPersistence?: boolean } = {},
+): Promise<AppSpec> {
+  const name = await promptAppName(appsSoFar.map((app) => app.name));
+  const hidePersistence =
+    options.hideNextPersistence === true ||
+    appsSoFar.some((app) => app.kind === "nest" || app.kind === "golang") ||
+    kind === "nest" ||
+    kind === "golang";
+
+  if (kind === "next") {
+    const css = await p.select({
+      message: "CSS strategy",
+      options: [
+        { value: "tailwind", label: "Tailwind CSS" },
+        { value: "css-modules", label: "CSS Modules" },
+      ],
+    });
+    handleCancel(css);
+    const nextAddons = await promptAddons("next", {
+      hideIds: hidePersistence ? ["prisma", "redis"] : [],
+    });
+    return {
+      name,
+      kind,
+      port: nextPort(appsSoFar),
+      cssStrategy: css as CssStrategy,
+      selectedAddons: nextAddons.selected,
+      addonConfig: nextAddons.addonConfig,
+    };
+  }
+
+  if (kind === "nest") {
+    const nestAddons = await promptAddons("nest");
+    return {
+      name,
+      kind,
+      port: apiPort(appsSoFar),
+      selectedAddons: nestAddons.selected,
+      addonConfig: nestAddons.addonConfig,
+    };
+  }
+
+  const httpFramework = await promptGoHttpFramework();
+  const goAddons = await promptAddons("golang");
+  return {
+    name,
+    kind,
+    port: apiPort(appsSoFar),
+    httpFramework,
+    selectedAddons: goAddons.selected,
+    addonConfig: goAddons.addonConfig,
+  };
+}
+
+async function promptMonorepoApps(): Promise<AppSpec[]> {
+  const apps: AppSpec[] = [];
+
+  while (true) {
+    const summary =
+      apps.length === 0
+        ? "No apps yet. At least one is required."
+        : apps
+            .map((app) =>
+              app.kind === "golang"
+                ? `${app.name} (golang/${app.httpFramework ?? "chi"})`
+                : `${app.name} (${app.kind})`,
+            )
+            .join(", ");
+    p.note(summary, "Apps");
+
+    const action = await p.select({
+      message: apps.length === 0 ? "Add an app" : "What next?",
+      options:
+        apps.length === 0
+          ? [{ value: "create", label: "Create new app" }]
+          : [
+              { value: "create", label: "Create new app" },
+              { value: "done", label: "Done" },
+            ],
+    });
+    handleCancel(action);
+
+    if (action === "done") {
+      if (apps.length === 0) {
+        p.log.warn("Add at least one app before finishing.");
+        continue;
+      }
+      break;
+    }
+
+    const kind = await promptAppKind();
+    const hideNextPersistence = apps.some(
+      (app) => app.kind === "nest" || app.kind === "golang",
+    );
+    const app = await promptAppConfig(kind, apps, { hideNextPersistence });
+    apps.push(app);
+  }
+
+  return apps;
+}
+
+async function promptStandaloneApp(): Promise<AppSpec> {
+  const kind = await promptAppKind();
+  return promptAppConfig(kind, []);
+}
+
+function outroForStandalone(app: AppSpec, projectName: string): string {
+  if (app.kind === "next") {
+    return `cd ${projectName}\nAdd INFISICAL_TOKEN to .env\nnpm run dev`;
+  }
+  if (app.kind === "nest") {
+    return `cd ${projectName}\nAdd INFISICAL_TOKEN to .env\nnpm run start:dev`;
+  }
+  return `cd ${projectName}\nAdd INFISICAL_TOKEN to .env\nnpm install\nnpm run start:dev`;
+}
+
+function outroForMonorepo(apps: AppSpec[], projectName: string): string {
+  const envLines = apps
+    .map((app) => `Add INFISICAL_TOKEN to apps/${toPackageName(app.name)}/.env`)
+    .join("\n");
+  const first = apps[0]!;
+  const devHint =
+    first.kind === "next"
+      ? `pnpm --filter ${toPackageName(first.name)} dev`
+      : `pnpm --filter ${toPackageName(first.name)} start:dev`;
+  return `cd ${projectName}\npnpm install\n${envLines}\n${devHint}`;
+}
+
 async function runCreate(nameArg?: string): Promise<void> {
   p.intro(pc.bgCyan(pc.black(" arbi ")));
 
@@ -91,83 +290,82 @@ async function runCreate(nameArg?: string): Promise<void> {
     }));
   handleCancel(name);
 
-  const stack = await p.select({
-    message: "What are you creating?",
+  const layout = await p.select({
+    message: "Project layout",
     options: [
-      { value: "next", label: "Next.js" },
-      { value: "nest", label: "NestJS" },
+      { value: "monorepo", label: "pnpm monorepo (apps/* — add multiple apps)" },
+      { value: "standalone", label: "Standalone single repo" },
     ],
   });
-  handleCancel(stack);
+  handleCancel(layout);
 
   const projectName = String(name).trim();
   const targetDir = path.resolve(process.cwd(), projectName);
   const spinner = p.spinner();
+  const reportProgress = (percent: number, message: string): void => {
+    spinner.message(formatProgress(percent, message));
+  };
 
   try {
-    if (stack === "nest") {
-      const nestAddons = await promptAddons("nest");
-      spinner.start("Generating NestJS service...");
-      await generateNestApp({
-        projectName,
-        targetDir,
-        selectedAddons: nestAddons.selected,
+    if ((layout as WorkspaceLayout) === "standalone") {
+      const app = await promptStandaloneApp();
+      const kindLabel =
+        app.kind === "next" ? "Next.js" : app.kind === "nest" ? "NestJS" : "Go";
+      const progress = new StepProgress(2, ({ percent, message }) => {
+        reportProgress(percent, message);
       });
-      spinner.stop("NestJS service created.");
-      p.outro(`cd ${projectName}\nAdd INFISICAL_TOKEN to .env\nnpm run start:dev`);
+
+      spinner.start(formatProgress(0, `Preparing ${kindLabel} app…`));
+      progress.tick(
+        `Scaffolding ${kindLabel} (install / network steps can take a while)…`,
+      );
+
+      if (app.kind === "next") {
+        await generateNextApp({
+          projectName,
+          targetDir,
+          cssStrategy: app.cssStrategy ?? "tailwind",
+          selectedAddons: app.selectedAddons,
+          addonConfig: app.addonConfig,
+          port: app.port,
+        });
+      } else if (app.kind === "nest") {
+        await generateNestApp({
+          projectName,
+          targetDir,
+          selectedAddons: app.selectedAddons,
+          port: app.port,
+        });
+      } else {
+        await generateGoApp({
+          projectName,
+          targetDir,
+          selectedAddons: app.selectedAddons,
+          httpFramework: app.httpFramework ?? "chi",
+          port: app.port,
+          workspaceName: projectName,
+        });
+      }
+
+      progress.tick("Finalizing…");
+      progress.done("Workspace ready");
+      spinner.stop(formatProgress(100, "Workspace created."));
+      p.outro(outroForStandalone(app, projectName));
       return;
     }
 
-    const css = await p.select({
-      message: "CSS strategy",
-      options: [
-        { value: "tailwind", label: "Tailwind CSS" },
-        { value: "css-modules", label: "CSS Modules" },
-      ],
+    const apps = await promptMonorepoApps();
+    spinner.start(formatProgress(0, "Starting pnpm workspace…"));
+    await generateWorkspace({
+      projectName,
+      targetDir,
+      apps,
+      onProgress: ({ percent, message }) => {
+        reportProgress(percent, message);
+      },
     });
-    handleCancel(css);
-
-    const withNest = await p.confirm({
-      message: "Offload a heavy backend to NestJS (pnpm workspace with apps/web + apps/api)?",
-      initialValue: false,
-    });
-    handleCancel(withNest);
-
-    const nextAddons = await promptAddons("next", {
-      hideIds: withNest ? ["prisma", "redis"] : [],
-    });
-    let nestAddons = { selected: [] as string[], addonConfig: {} };
-
-    if (withNest) {
-      p.note("Nest add-ons apply to apps/api only. Prisma and Redis belong on the API, not in Next.", "Backend");
-      nestAddons = await promptAddons("nest");
-    }
-
-    spinner.start("Generating workspace...");
-    if (withNest) {
-      await generateWorkspace({
-        projectName,
-        targetDir,
-        cssStrategy: css as CssStrategy,
-        nextAddons: nextAddons.selected,
-        nextAddonConfig: nextAddons.addonConfig,
-        nestAddons: nestAddons.selected,
-      });
-    } else {
-      await generateNextApp({
-        projectName,
-        targetDir,
-        cssStrategy: css as CssStrategy,
-        selectedAddons: nextAddons.selected,
-        addonConfig: nextAddons.addonConfig,
-      });
-    }
-    spinner.stop("Workspace created.");
-    p.outro(
-      withNest
-        ? `cd ${projectName}\npnpm install\nAdd INFISICAL_TOKEN to apps/web/.env and apps/api/.env\npnpm --filter web dev`
-        : `cd ${projectName}\nAdd INFISICAL_TOKEN to .env\nnpm run dev`,
-    );
+    spinner.stop(formatProgress(100, "Workspace created."));
+    p.outro(outroForMonorepo(apps, projectName));
   } catch (error) {
     spinner.stop("Generation failed.");
     const message = error instanceof GeneratorError ? error.format() : String(error);

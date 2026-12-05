@@ -1,38 +1,114 @@
+export type WorkspaceAppKind = "next" | "nest" | "golang";
+
+export interface WorkspaceAppMeta {
+  name: string;
+  kind: WorkspaceAppKind;
+  selectedAddons: string[];
+}
+
 export interface WorkspaceHookOptions {
-  contractsFilter: string;
-  hasPrisma: boolean;
+  /** Present only when at least one Nest app is in the workspace. */
+  contractsFilter?: string;
+  apps: WorkspaceAppMeta[];
 }
 
 export function workspaceRootScripts(options: WorkspaceHookOptions): Record<string, string> {
-  const { contractsFilter, hasPrisma } = options;
+  const { contractsFilter, apps } = options;
   const scripts: Record<string, string> = {
     prepare: "husky",
-    "dev:web": "pnpm --filter web dev",
-    "dev:api": "pnpm --filter api start:dev",
-    "start:web": "pnpm --filter web start",
-    "start:api": "pnpm --filter api start",
-    build: `pnpm --filter ${contractsFilter} build && pnpm --filter web build && pnpm --filter api build`,
-    "build:contracts": `pnpm --filter ${contractsFilter} build`,
-    "build:web": "pnpm --filter web build",
-    "build:web:ci": "pnpm --filter web build:ci",
-    "build:api": `pnpm --filter ${contractsFilter} build && pnpm --filter api build`,
-    "lint:web": "pnpm --filter web lint",
-    "lint:api": "pnpm --filter api lint",
-    typecheck: `pnpm --filter ${contractsFilter} typecheck && pnpm --filter web typecheck && pnpm --filter api typecheck`,
-    "typecheck:web": "pnpm --filter web typecheck",
-    "typecheck:api": "pnpm --filter api typecheck",
     "check:lockfile": "pnpm install --frozen-lockfile --ignore-scripts",
-    "test:api": "pnpm --filter api test",
   };
-  if (hasPrisma) {
-    scripts["prisma:generate"] = "pnpm --filter api prisma:generate";
-    scripts["prisma:migrate"] = "pnpm --filter api prisma:migrate";
+
+  const buildParts: string[] = [];
+  const typecheckParts: string[] = [];
+
+  if (contractsFilter) {
+    scripts["build:contracts"] = `pnpm --filter ${contractsFilter} build`;
+    buildParts.push(`pnpm --filter ${contractsFilter} build`);
+    typecheckParts.push(`pnpm --filter ${contractsFilter} typecheck`);
   }
+
+  for (const app of apps) {
+    const filter = app.name;
+    if (app.kind === "next") {
+      scripts[`dev:${filter}`] = `pnpm --filter ${filter} dev`;
+      scripts[`start:${filter}`] = `pnpm --filter ${filter} start`;
+      scripts[`build:${filter}`] = `pnpm --filter ${filter} build`;
+      scripts[`build:${filter}:ci`] = `pnpm --filter ${filter} build:ci`;
+      scripts[`lint:${filter}`] = `pnpm --filter ${filter} lint`;
+      scripts[`typecheck:${filter}`] = `pnpm --filter ${filter} typecheck`;
+      buildParts.push(`pnpm --filter ${filter} build`);
+      typecheckParts.push(`pnpm --filter ${filter} typecheck`);
+      continue;
+    }
+
+    if (app.kind === "nest") {
+      scripts[`dev:${filter}`] = `pnpm --filter ${filter} start:dev`;
+      scripts[`start:${filter}`] = `pnpm --filter ${filter} start`;
+      scripts[`build:${filter}`] = contractsFilter
+        ? `pnpm --filter ${contractsFilter} build && pnpm --filter ${filter} build`
+        : `pnpm --filter ${filter} build`;
+      scripts[`lint:${filter}`] = `pnpm --filter ${filter} lint`;
+      scripts[`typecheck:${filter}`] = `pnpm --filter ${filter} typecheck`;
+      scripts[`test:${filter}`] = `pnpm --filter ${filter} test`;
+      buildParts.push(`pnpm --filter ${filter} build`);
+      typecheckParts.push(`pnpm --filter ${filter} typecheck`);
+      if (app.selectedAddons.includes("prisma")) {
+        scripts[`prisma:generate:${filter}`] = `pnpm --filter ${filter} prisma:generate`;
+        scripts[`prisma:migrate:${filter}`] = `pnpm --filter ${filter} prisma:migrate`;
+      }
+      continue;
+    }
+
+    scripts[`dev:${filter}`] = `pnpm --filter ${filter} start:dev`;
+    scripts[`start:${filter}`] = `pnpm --filter ${filter} start`;
+    scripts[`build:${filter}`] = `pnpm --filter ${filter} build`;
+    scripts[`typecheck:${filter}`] = `pnpm --filter ${filter} typecheck`;
+    scripts[`test:${filter}`] = `pnpm --filter ${filter} test`;
+    buildParts.push(`pnpm --filter ${filter} build`);
+    typecheckParts.push(`pnpm --filter ${filter} typecheck`);
+    if (app.selectedAddons.includes("sqlc")) {
+      scripts[`sqlc:generate:${filter}`] = `pnpm --filter ${filter} sqlc:generate`;
+      scripts[`db:migrate:${filter}`] = `pnpm --filter ${filter} db:migrate`;
+    }
+  }
+
+  const prismaApps = apps.filter(
+    (app) => app.kind === "nest" && app.selectedAddons.includes("prisma"),
+  );
+  if (prismaApps.length === 1) {
+    const name = prismaApps[0]!.name;
+    scripts["prisma:generate"] = `pnpm --filter ${name} prisma:generate`;
+    scripts["prisma:migrate"] = `pnpm --filter ${name} prisma:migrate`;
+  }
+
+  const sqlcApps = apps.filter(
+    (app) => app.kind === "golang" && app.selectedAddons.includes("sqlc"),
+  );
+  if (sqlcApps.length === 1) {
+    const name = sqlcApps[0]!.name;
+    scripts["sqlc:generate"] = `pnpm --filter ${name} sqlc:generate`;
+    scripts["db:migrate"] = `pnpm --filter ${name} db:migrate`;
+  }
+
+  if (buildParts.length > 0) {
+    scripts.build = buildParts.join(" && ");
+  }
+  if (typecheckParts.length > 0) {
+    scripts.typecheck = typecheckParts.join(" && ");
+  }
+
   return scripts;
 }
 
 export function workspacePreCommitHook(options: WorkspaceHookOptions): string {
-  const prismaBlock = options.hasPrisma
+  const { contractsFilter, apps } = options;
+  const prismaApps = apps.filter(
+    (app) => app.kind === "nest" && app.selectedAddons.includes("prisma"),
+  );
+  const hasRootPrismaAlias = prismaApps.length === 1;
+
+  const prismaBlock = hasRootPrismaAlias
     ? `
 echo "Generating Prisma Client for typecheck..."
 pnpm prisma:generate
@@ -41,7 +117,65 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 `
-    : "";
+    : prismaApps.length > 0
+      ? prismaApps
+          .map(
+            (app) => `
+echo "Generating Prisma Client for ${app.name}..."
+pnpm prisma:generate:${app.name}
+if [ $? -ne 0 ]; then
+  echo "❌ prisma generate failed for ${app.name}. Commit aborted."
+  exit 1
+fi
+`,
+          )
+          .join("")
+      : "";
+
+  const packageJsonChecks = [
+    "package.json",
+    "pnpm-workspace.yaml",
+    ...apps.map((app) => `apps/${app.name}/package.json`),
+    ...(contractsFilter ? ["packages/contracts/package.json"] : []),
+  ];
+
+  const manifestChecks = packageJsonChecks
+    .map((file) => `echo "$STAGED_FILES" | grep -qx '${file}' && MANIFEST_CHANGED=1`)
+    .join("\n");
+
+  const buildBlocks: string[] = [];
+  if (contractsFilter) {
+    buildBlocks.push(`
+echo "Building shared contracts..."
+pnpm --filter ${contractsFilter} build
+if [ $? -ne 0 ]; then
+  echo "❌ ${contractsFilter} build failed. Commit aborted."
+  exit 1
+fi
+`);
+  }
+
+  for (const app of apps) {
+    if (app.kind === "next") {
+      buildBlocks.push(`
+echo "Building frontend (${app.name})..."
+pnpm --filter ${app.name} build:ci
+if [ $? -ne 0 ]; then
+  echo "❌ Frontend build failed for ${app.name}. Commit aborted."
+  exit 1
+fi
+`);
+    } else {
+      buildBlocks.push(`
+echo "Building ${app.kind} app (${app.name})..."
+pnpm --filter ${app.name} build
+if [ $? -ne 0 ]; then
+  echo "❌ Build failed for ${app.name}. Commit aborted."
+  exit 1
+fi
+`);
+    }
+  }
 
   return `echo "Removing .gitkeep files from directories that now have real files..."
 git ls-files | grep -E '(^|/)\\.gitkeep$' | while IFS= read -r keep; do
@@ -59,11 +193,7 @@ pnpm exec lint-staged
 STAGED_FILES="$(git diff --cached --name-only)"
 
 MANIFEST_CHANGED=0
-echo "$STAGED_FILES" | grep -qx 'package.json' && MANIFEST_CHANGED=1
-echo "$STAGED_FILES" | grep -qx 'pnpm-workspace.yaml' && MANIFEST_CHANGED=1
-echo "$STAGED_FILES" | grep -qx 'apps/web/package.json' && MANIFEST_CHANGED=1
-echo "$STAGED_FILES" | grep -qx 'apps/api/package.json' && MANIFEST_CHANGED=1
-echo "$STAGED_FILES" | grep -qx 'packages/contracts/package.json' && MANIFEST_CHANGED=1
+${manifestChecks}
 
 if [ "$MANIFEST_CHANGED" -eq 1 ]; then
   if ! echo "$STAGED_FILES" | grep -qx 'pnpm-lock.yaml'; then
@@ -82,60 +212,49 @@ if [ $LOCKFILE_STATUS -ne 0 ]; then
   exit 1
 fi
 ${prismaBlock}
-echo "Running TypeScript check (tsc --noEmit)..."
+echo "Running typecheck..."
 pnpm typecheck
 TSC_STATUS=$?
 if [ $TSC_STATUS -ne 0 ]; then
-  echo "❌ TypeScript check failed. Commit aborted."
+  echo "❌ Typecheck failed. Commit aborted."
   exit 1
 fi
-
-echo "Building shared contracts..."
-pnpm --filter ${options.contractsFilter} build
-if [ $? -ne 0 ]; then
-  echo "❌ ${options.contractsFilter} build failed. Commit aborted."
-  exit 1
-fi
-
-echo "Building frontend (web)..."
-pnpm --filter web build:ci
-if [ $? -ne 0 ]; then
-  echo "❌ Frontend build failed. Commit aborted."
-  exit 1
-fi
-
-echo "Building backend (api)..."
-pnpm --filter api build
-if [ $? -ne 0 ]; then
-  echo "❌ Backend build failed. Commit aborted."
-  exit 1
-fi
-
+${buildBlocks.join("")}
 echo "✅ Lockfile, typecheck, and builds passed. Proceeding with commit."
 `;
 }
 
 export function workspacePostMergeHook(options: WorkspaceHookOptions): string {
-  const prismaBlock = options.hasPrisma
-    ? `
-needs_api_prisma=0
+  const prismaApps = options.apps.filter(
+    (app) => app.kind === "nest" && app.selectedAddons.includes("prisma"),
+  );
 
-if echo "$CHANGED" | grep -qE '^apps/api/(package.json|prisma/|prisma.config.ts)|^pnpm-lock.yaml$|^package.json$'; then
-  needs_api_prisma=1
+  const prismaBlock =
+    prismaApps.length === 0
+      ? ""
+      : `
+${prismaApps
+  .map(
+    (app) => `
+needs_prisma_${app.name.replace(/[^a-zA-Z0-9]/g, "_")}=0
+
+if echo "$CHANGED" | grep -qE '^apps/${app.name}/(package.json|prisma/|prisma.config.ts)|^pnpm-lock.yaml$|^package.json$'; then
+  needs_prisma_${app.name.replace(/[^a-zA-Z0-9]/g, "_")}=1
 fi
 
-# Always regenerate Prisma when lockfile or API package/schema changed; also after a full merge with unknown diff.
-if [ -z "$CHANGED" ] || [ "$needs_api_prisma" -eq 1 ]; then
-  echo "🔄 Post-merge: generating Prisma client for api..."
-  pnpm --filter api exec prisma generate
+if [ -z "$CHANGED" ] || [ "$needs_prisma_${app.name.replace(/[^a-zA-Z0-9]/g, "_")}" -eq 1 ]; then
+  echo "🔄 Post-merge: generating Prisma client for ${app.name}..."
+  pnpm --filter ${app.name} exec prisma generate
   if [ $? -ne 0 ]; then
-    echo "❌ Prisma generate failed."
+    echo "❌ Prisma generate failed for ${app.name}."
     exit 1
   fi
-  echo "✅ Prisma client regenerated."
+  echo "✅ Prisma client regenerated for ${app.name}."
 fi
-`
-    : "";
+`,
+  )
+  .join("")}
+`;
 
   return `CHANGED="$(git diff --name-only ORIG_HEAD HEAD 2>/dev/null || true)"
 
@@ -145,17 +264,7 @@ if [ $? -ne 0 ]; then
   echo "❌ pnpm install failed."
   exit 1
 fi
-
-needs_web_install=0
-
-if echo "$CHANGED" | grep -qE '^apps/web/package.json$|^pnpm-lock.yaml$|^pnpm-workspace.yaml$|^package.json$'; then
-  needs_web_install=1
-fi
 ${prismaBlock}
-if [ "$needs_web_install" -eq 1 ]; then
-  echo "✅ Web package lock/install paths were part of this merge; workspace install already ran."
-fi
-
 echo "✅ Post-merge complete."
 `;
 }

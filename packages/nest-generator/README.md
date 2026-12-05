@@ -1,8 +1,8 @@
 # @arbitrat/nest-generator
 
-Generates an Arbitrat NestJS service: a standalone npm app, or `apps/api` inside a pnpm workspace when `@arbitrat/cli` pairs it with Next.
+Generates an Arbitrat NestJS service: a standalone npm app, or `apps/<name>` inside a pnpm monorepo from `@arbitrat/cli`.
 
-This is the API half of `arbi create workspace`. Persistence belongs here, not in the Next.js app, once both exist. We are not subtle about that, and we will not pretend otherwise in a README.
+When Nest is present in a monorepo, `packages/contracts` is created and wired in. Persistence belongs on the API (Nest or Go), not in Next.js, once a backend exists. We are not subtle about that, and we will not pretend otherwise in a README.
 
 Opinionated for Arbitrat engineers. [arbitrat.org](https://arbitrat.org)
 

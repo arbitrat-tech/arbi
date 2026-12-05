@@ -4,7 +4,7 @@ This repo is a pnpm workspace that publishes TypeScript packages for Arbitrat en
 
 ## Local setup
 
-Node.js 20+ and pnpm.
+Node.js 20+ and pnpm. Go 1.23+ is required when exercising the Go generator.
 
 ```bash
 pnpm install
@@ -27,7 +27,7 @@ cd ../..
 arbi create workspace
 ```
 
-Generated Next-only and Nest-only apps use npm. Next + Nest uses pnpm (`apps/web`, `apps/api`, `packages/contracts`). Add `INFISICAL_TOKEN` to each app’s `.env`.
+Generated **standalone** Next/Nest apps use npm. **pnpm monorepos** use `apps/*` (and `packages/contracts` when a Nest app is present). Add `INFISICAL_TOKEN` to each app’s `.env`. Standalone Go apps also get a minimal `package.json` for Infisical-wrapped scripts.
 
 ## Add a Next.js add-on
 
@@ -38,6 +38,8 @@ Generated Next-only and Nest-only apps use npm. Next + Nest uses pnpm (`apps/web
 5. Add tests under `packages/next-generator/tests/` or `packages/core/tests/`.
 
 Nest add-ons live in `packages/nest-generator/src/addons.ts` until they grow enough to split.
+
+Go add-ons live in `packages/go-generator/src/addons.ts` (sqlc, redis, docker, sentry, test). HTTP framework templates are under `packages/go-generator/templates/{chi,gin}/`.
 
 Do not wrap Infisical yourself. Use `packageJson.scripts.add(name, command)` from `@arbitrat/core`.
 

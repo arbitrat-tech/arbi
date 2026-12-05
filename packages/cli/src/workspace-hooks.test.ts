@@ -3,15 +3,18 @@ import {
   workspacePostMergeHook,
   workspacePreCommitHook,
   workspaceRootScripts,
-} from "../src/workspace-hooks.js";
+} from "./workspace-hooks.js";
 
 const options = {
   contractsFilter: "@demo/contracts",
-  hasPrisma: true,
+  apps: [
+    { name: "web", kind: "next" as const, selectedAddons: [] },
+    { name: "api", kind: "nest" as const, selectedAddons: ["prisma"] },
+  ],
 };
 
 describe("workspace husky and scripts", () => {
-  it("adds Karnish-style workspace scripts without dumping every Prisma command", () => {
+  it("adds dynamic filter scripts for each app and prisma aliases", () => {
     const withPrisma = workspaceRootScripts(options);
     expect(withPrisma.prepare).toBe("husky");
     expect(withPrisma["dev:web"]).toContain("--filter web");
@@ -24,8 +27,30 @@ describe("workspace husky and scripts", () => {
     expect(withPrisma["prisma:migrate"]).toBe("pnpm --filter api prisma:migrate");
     expect(withPrisma["prisma:studio"]).toBeUndefined();
 
-    const withoutPrisma = workspaceRootScripts({ ...options, hasPrisma: false });
+    const withoutPrisma = workspaceRootScripts({
+      ...options,
+      apps: [
+        { name: "web", kind: "next", selectedAddons: [] },
+        { name: "api", kind: "nest", selectedAddons: [] },
+      ],
+    });
     expect(withoutPrisma["prisma:generate"]).toBeUndefined();
+  });
+
+  it("emits go and sqlc filter scripts without requiring contracts", () => {
+    const scripts = workspaceRootScripts({
+      apps: [
+        { name: "web", kind: "next", selectedAddons: [] },
+        { name: "api", kind: "golang", selectedAddons: ["sqlc"] },
+      ],
+    });
+    expect(scripts["dev:api"]).toBe("pnpm --filter api start:dev");
+    expect(scripts["sqlc:generate"]).toBe("pnpm --filter api sqlc:generate");
+    expect(scripts["db:migrate"]).toBe("pnpm --filter api db:migrate");
+    expect(scripts.build).toContain("--filter web");
+    expect(scripts.build).toContain("--filter api");
+    expect(scripts["build:contracts"]).toBeUndefined();
+    expect(scripts.typecheck).not.toContain("contracts");
   });
 
   it("runs prettier, lockfile, typecheck, and package builds on pre-commit", () => {
@@ -38,13 +63,29 @@ describe("workspace husky and scripts", () => {
     expect(hook).toContain("pnpm --filter @demo/contracts build");
     expect(hook).toContain("pnpm --filter web build:ci");
     expect(hook).toContain("pnpm --filter api build");
-    expect(workspacePreCommitHook({ ...options, hasPrisma: false })).not.toContain("prisma:generate");
+    expect(
+      workspacePreCommitHook({
+        ...options,
+        apps: [
+          { name: "web", kind: "next", selectedAddons: [] },
+          { name: "api", kind: "nest", selectedAddons: [] },
+        ],
+      }),
+    ).not.toContain("prisma:generate");
   });
 
   it("installs with pnpm on post-merge and regenerates Prisma only when selected", () => {
     const hook = workspacePostMergeHook(options);
     expect(hook).toContain("pnpm install");
     expect(hook).toContain("pnpm --filter api exec prisma generate");
-    expect(workspacePostMergeHook({ ...options, hasPrisma: false })).not.toContain("prisma generate");
+    expect(
+      workspacePostMergeHook({
+        ...options,
+        apps: [
+          { name: "web", kind: "next", selectedAddons: [] },
+          { name: "api", kind: "nest", selectedAddons: [] },
+        ],
+      }),
+    ).not.toContain("prisma generate");
   });
 });

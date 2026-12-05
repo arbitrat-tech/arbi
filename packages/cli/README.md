@@ -1,14 +1,14 @@
 # @arbitrat/cli
 
-`arbi` is the Arbitrat workspace generator. One command, a few prompts, and a project that already looks like we meant it — TypeScript, Infisical, git hooks, and add-ons instead of a kitchen-sink template.
+`arbi` is the Arbitrat workspace generator. One command, a few prompts, and a project that already looks like we meant it — Infisical, git hooks, and add-ons instead of a kitchen-sink template.
 
-We are opinionated on purpose. If you wanted a buffet, `create-next-app` and `@nestjs/cli` are excellent. This is the house tasting menu.
+We are opinionated on purpose. If you wanted a buffet, `create-next-app`, `@nestjs/cli`, and the Go toolchain are excellent. This is the house tasting menu.
 
 Who we are: [arbitrat.org](https://arbitrat.org)
 
 ## Install
 
-Node.js 20+.
+Node.js 20+. Go 1.23+ when generating Golang apps.
 
 ```bash
 npm install -g @arbitrat/cli
@@ -24,8 +24,6 @@ arbi -v
 
 ## What `arbi` does
 
-There is one command today, and that is enough:
-
 ```bash
 arbi create workspace
 # or skip the name prompt
@@ -35,9 +33,11 @@ arbi create workspace my-app
 The wizard asks, in order:
 
 1. **Name** — directory and package name
-2. **Stack** — Next.js or NestJS
-3. If Next.js: **CSS** (Tailwind or CSS Modules, not both), then whether to **add a NestJS API**
-4. **Add-ons** for each app you are generating (Space toggles, Enter confirms; none is a valid answer)
+2. **Layout** — pnpm monorepo or standalone single repo
+3. **Apps**
+   - **Standalone**: one app — Next.js, NestJS, or Golang
+   - **Monorepo**: loop with **Create new app** and **Done** (at least one app required). Each app gets a name and type.
+4. **Add-ons** for each app (Space toggles, Enter confirms; none is a valid answer)
 
 It refuses to write into a directory that already exists. That is a feature, not a lack of ambition.
 
@@ -45,65 +45,42 @@ It refuses to write into a directory that already exists. That is a feature, not
 
 Every generated project includes:
 
-- Strict TypeScript
 - Infisical-wrapped npm/pnpm scripts (`INFISICAL_TOKEN` in `.env`, never committed)
-- Husky (`pre-commit`, `commit-msg`, `post-merge`) plus Prettier / lint-staged
+- Husky (`pre-commit`, `commit-msg`, `post-merge`) plus Prettier / lint-staged (workspace root for monorepos)
 - A small, real starting point — not an empty folder with a README that says “TODO”
 
-### Next.js only
+### Next.js
 
-A standalone Next.js app (npm) with the Arbitrat overlay: App Router, `src/modules` for business logic, `app/api` handlers, shared UI/hooks, and docs under `docs/`.
+App Router overlay, `src/modules` for business logic, Tailwind or CSS Modules.
 
-CSS is **Tailwind** or **CSS Modules**. Pick one. Mixing them is how teams invent a third style system by accident.
+### NestJS
 
-**Add-ons**
+HTTP API on port **3001+**, layered modules, optional Prisma/Redis/Docker/Sentry/Jest.
 
-| Add-on | What it adds |
-| --- | --- |
-| Theming | Dark / light / system via `next-themes` |
-| Jest | Jest + Next.js test harness |
-| Docker | Production Dockerfile with Next standalone output |
-| Prisma | Prisma + Postgres, used from feature-module repositories |
-| Redis | Redis client in `lib/`, used from feature modules |
-| Internationalization | App Router i18n with `next-intl` (`app/[locale]/`; API stays in `app/api/`) |
-| Sentry | `@sentry/nextjs` instrumentation |
+### Golang
 
-### Next.js + NestJS
+HTTP API with **chi** or **gin** (you choose), the same layering story (`handler` → `service` → `repository`), minimal `package.json` for scripts, optional sqlc + migrate / Redis / Docker / Sentry / Go tests.
 
-When you confirm a Nest backend, `arbi` creates a **pnpm workspace**:
+### pnpm monorepo
 
 ```text
-apps/web             Next.js UI (port 3000)
-apps/api             NestJS HTTP API (port 3001)
-packages/contracts    Shared TypeScript types
+apps/<name>           any mix of Next / Nest / Go
+packages/contracts    only when a Nest app is present
 ```
 
-Prisma and Redis are offered on **the API only**. Persistence does not live in Next.js when Nest is in the room — we already had that meeting.
+Root scripts are generated per app: `dev:<name>`, `build:<name>`, `typecheck`, DB filters (`prisma:*`, `sqlc:generate`, `db:migrate`) when selected.
 
-Root scripts include `dev:web`, `dev:api`, `start:web`, `start:api`, plus build / typecheck / lint filters.
-
-### NestJS only
-
-A standalone NestJS service (npm) with the same Infisical and hook baseline. Default HTTP port is **3001**.
-
-**Add-ons**
-
-| Add-on | What it adds |
-| --- | --- |
-| Jest | Jest + ts-jest (the Nest CLI already ships a test setup; this keeps ours explicit) |
-| Prisma | Prisma + Postgres, `PrismaModule`, repositories |
-| Redis | Redis service |
-| Docker | Production Dockerfile |
-| Sentry | `@sentry/node` |
+Prisma, sqlc, and Redis are offered on **backends only**. Persistence does not live in Next.js when Nest or Go is in the room.
 
 ## After generation
 
-Put `INFISICAL_TOKEN` in `.env` (or `apps/web/.env` and `apps/api/.env` in a workspace). Then:
+Put `INFISICAL_TOKEN` in `.env` (or each `apps/<name>/.env` in a workspace). Then:
 
 | Kind | Dev | Prod (after `build`) |
 | --- | --- | --- |
-| Next.js only | `npm run dev` | `npm start` |
-| Next.js + NestJS | `pnpm dev:web` and `pnpm dev:api` | `pnpm start:web` and `pnpm start:api` |
-| NestJS only | `npm run start:dev` | `npm start` |
+| Standalone Next.js | `npm run dev` | `npm start` |
+| Standalone NestJS | `npm run start:dev` | `npm start` |
+| Standalone Go | `npm run start:dev` | `npm run build && npm start` |
+| Monorepo | `pnpm dev:<name>` | `pnpm start:<name>` |
 
 That is the current capacity of `arbi`. If a prompt is not in the wizard, it is not a secret flag — it is not built yet.

@@ -24,6 +24,7 @@ export interface GenerateNextOptions {
   cssStrategy: CssStrategy;
   selectedAddons: string[];
   addonConfig?: Record<string, Record<string, unknown>>;
+  port?: number;
   packageManager?: PackageManagerName;
   skipGit?: boolean;
   skipHusky?: boolean;
@@ -68,7 +69,10 @@ export async function generateNextApp(options: GenerateNextOptions): Promise<voi
     });
     ctx.addonConfig = options.addonConfig ?? {};
 
-    await applyBaseOverlay(ctx, { skipHusky: options.skipHusky === true });
+    await applyBaseOverlay(ctx, {
+      skipHusky: options.skipHusky === true,
+      port: options.port ?? 3000,
+    });
 
     const registry = createAddonsRegistry();
     const ordered = resolveAddonOrder(registry, options.selectedAddons);

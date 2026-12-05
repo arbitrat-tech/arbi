@@ -52,9 +52,10 @@ const CSS_MODULE_FILES = [
 
 export async function applyBaseOverlay(
   ctx: GeneratorContext,
-  options: { skipHusky?: boolean } = {},
+  options: { skipHusky?: boolean; port?: number } = {},
 ): Promise<void> {
   const packageName = toPackageName(ctx.projectName);
+  const port = options.port ?? 3000;
   ctx.packageJson.setName(packageName);
 
   for (const file of SHARED_FILES) {
@@ -91,11 +92,11 @@ export async function applyBaseOverlay(
     ctx.packageJson.addDevDependency("lint-staged", "^16.1.5");
   }
 
-  ctx.packageJson.scripts.add("dev", "next dev --turbopack");
+  ctx.packageJson.scripts.add("dev", `next dev --turbopack -p ${port}`);
   ctx.packageJson.scripts.add("build", "next build --turbopack");
   ctx.packageJson.scripts.add("build:ci", "next build");
-  ctx.packageJson.scripts.add("start", "next start");
-  ctx.packageJson.scripts.add("start:prod", "next start");
+  ctx.packageJson.scripts.add("start", `next start -p ${port}`);
+  ctx.packageJson.scripts.add("start:prod", `next start -p ${port}`);
   ctx.packageJson.scripts.add("lint", "eslint .");
   ctx.packageJson.scripts.add("typecheck", "tsc --noEmit");
   ctx.packageJson.scripts.add("format", "prettier --write .");
@@ -138,7 +139,7 @@ export async function applyBaseOverlay(
     );
   }
 
-  await ctx.filesystem.write(".env", "INFISICAL_TOKEN=\n");
+  await ctx.filesystem.write(".env", `INFISICAL_TOKEN=\nPORT=${port}\n`);
 
   const replacements = {
     PROJECT_NAME: ctx.projectName,

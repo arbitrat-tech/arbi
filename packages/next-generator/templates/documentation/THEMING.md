@@ -16,6 +16,13 @@ When the theming add-on is selected, `next-themes` provides light, dark, and sys
 
 Server-rendered and client-rendered output must stay consistent. Be careful with theme detection, `window`, `document`, random values, and timestamps. Do not render theme-dependent UI that disagrees with the server markup before theme state is available.
 
+**Scaffold rules that prevent the common first-load warning:**
+
+- Put `next/font` CSS variables and `className` on `<body>`, not `<html>`. `next-themes` mutates the `<html>` class list before hydration; sharing that attribute with font classes causes mismatches.
+- Keep `<html suppressHydrationWarning>`.
+- Use `disableTransitionOnChange` on the provider.
+- If you call `useTheme()`, wait until the client has mounted before branching UI on `theme` / `resolvedTheme`.
+
 ---
 
 ## Design Tokens

@@ -1,13 +1,14 @@
 # Publishing `@arbitrat/*` to npm
 
-The root package `arbi` is private and is **not** published. Only these four packages go to the registry:
+The root package `arbi` is private and is **not** published. Only these packages go to the registry:
 
 | Package | Depends on |
 | --- | --- |
 | `@arbitrat/core` | — |
 | `@arbitrat/next-generator` | `@arbitrat/core` |
 | `@arbitrat/nest-generator` | `@arbitrat/core` |
-| `@arbitrat/cli` | core + both generators |
+| `@arbitrat/go-generator` | `@arbitrat/core` |
+| `@arbitrat/cli` | core + next/nest/go generators |
 
 They ship TypeScript source (`src/`). There is no compile step. pnpm rewrites `workspace:*` to real versions on publish.
 
@@ -46,6 +47,7 @@ Publish **core first**, then the generators, then the CLI. All packages are curr
 cd packages/core && pnpm publish --access public && cd ../..
 cd packages/next-generator && pnpm publish --access public && cd ../..
 cd packages/nest-generator && pnpm publish --access public && cd ../..
+cd packages/go-generator && pnpm publish --access public && cd ../..
 cd packages/cli && pnpm publish --access public && cd ../..
 ```
 
@@ -57,7 +59,7 @@ Dry-run before the first real publish:
 pnpm --filter @arbitrat/core publish --dry-run --access public
 ```
 
-After all four succeed:
+After all packages succeed:
 
 ```bash
 npm view @arbitrat/cli version
@@ -74,7 +76,7 @@ git push origin v1.0.0
 
 ## Updates (later versions)
 
-Keep the four package versions in lockstep unless you have a reason not to (CLI always depends on the generators at the same release).
+Keep package versions in lockstep unless you have a reason not to (CLI always depends on the generators at the same release).
 
 1. Merge the work you want to ship.
 2. Bump `version` in:
@@ -82,6 +84,7 @@ Keep the four package versions in lockstep unless you have a reason not to (CLI 
    - `packages/core/package.json`
    - `packages/next-generator/package.json`
    - `packages/nest-generator/package.json`
+   - `packages/go-generator/package.json`
    - `packages/cli/package.json`
 
    Example: `1.0.0` → `1.1.0` (features) or `1.0.1` (fixes).
@@ -100,6 +103,7 @@ pnpm test
 cd packages/core && pnpm publish && cd ../..
 cd packages/next-generator && pnpm publish && cd ../..
 cd packages/nest-generator && pnpm publish && cd ../..
+cd packages/go-generator && pnpm publish && cd ../..
 cd packages/cli && pnpm publish && cd ../..
 ```
 

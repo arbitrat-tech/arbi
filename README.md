@@ -2,9 +2,9 @@
 
 This repository is **opinionated scaffolding for Arbitrat engineers**.
 
-It is not a general-purpose starter marketplace. The defaults encode how we build products at [Arbitrat](https://arbitrat.org): TypeScript everywhere, Infisical for secrets, Husky for git hygiene, and explicit add-ons instead of a kitchen-sink template.
+It is not a general-purpose starter marketplace. The defaults encode how we build products at [Arbitrat](https://arbitrat.org): Infisical for secrets, Husky for git hygiene, explicit add-ons, and first-class Next.js / NestJS / Go (chi) apps.
 
-If that is not how you want to work, please move on. There are excellent official CLIs for Next.js and NestJS. We will not try to be all things to all teams.
+If that is not how you want to work, please move on. There are excellent official CLIs for Next.js, NestJS, and Go. We will not try to be all things to all teams.
 
 If you do not know us: we are Arbitrat. Start at [arbitrat.org](https://arbitrat.org).
 
@@ -20,7 +20,7 @@ pnpm add -g @arbitrat/cli
 
 The published packages ship **TypeScript source** (`src/index.ts` and friends). When you open them in `node_modules`, you should be reading `.ts` files, not a compiled dump.
 
-Requires Node.js 20+.
+Requires Node.js 20+. Go 1.23+ is required to generate Golang apps.
 
 ## Create a workspace
 
@@ -31,29 +31,22 @@ arbi create workspace
 You will be asked:
 
 1. **Name**
-2. **Stack** — Next.js or NestJS
-3. If you chose **Next.js**: CSS (Tailwind or CSS Modules), then whether the backend should be **NestJS**
+2. **Layout** — pnpm monorepo or standalone single repo
+3. **Apps** — for monorepos, loop **Create new app** / **Done** (at least one app); each app is Next.js, NestJS, or Golang
 4. **Add-ons** for each app you are generating
 
-### Next.js only
+### Standalone
 
-Plain Next.js app (npm), with Arbitrat overlay and optional add-ons.
+One app at the repo root (npm for Next/Nest; Go still gets a minimal `package.json` for Infisical scripts).
 
-### Next.js + NestJS
-
-When you confirm a Nest backend, `arbi` creates a **pnpm workspace**:
+### pnpm monorepo
 
 ```text
-apps/web          Next.js UI
-apps/api          NestJS HTTP API
-packages/contracts   Shared TypeScript types
+apps/<name>          Next, Nest, and/or Go apps (any number)
+packages/contracts   Shared TypeScript types (only when a Nest app is present)
 ```
 
-The Next app must not own Prisma. Persistence lives in Nest.
-
-### NestJS only
-
-Opinionated Nest service with the same secret and add-on model, without Next.
+Prisma / sqlc / Redis belong on Nest or Go backends. Next does not own persistence when a backend app is in the workspace.
 
 ## Packages
 
@@ -63,6 +56,7 @@ Opinionated Nest service with the same secret and add-on model, without Next.
 | [`@arbitrat/core`](./packages/core) | Filesystem, package.json, Infisical script wrapping, add-on graph |
 | [`@arbitrat/next-generator`](./packages/next-generator) | Next.js generation |
 | [`@arbitrat/nest-generator`](./packages/nest-generator) | NestJS generation |
+| [`@arbitrat/go-generator`](./packages/go-generator) | Go (chi or gin + sqlc) generation |
 
 ## After generation
 
@@ -70,9 +64,10 @@ Put `INFISICAL_TOKEN` in `.env` (never commit it). Then:
 
 | Kind | Dev | Prod (after `build`) |
 | --- | --- | --- |
-| Next.js only | `npm run dev` | `npm start` |
-| Next.js + NestJS | `pnpm dev:web` and `pnpm dev:api` | `pnpm start:web` and `pnpm start:api` |
-| NestJS only | `npm run start:dev` | `npm start` |
+| Standalone Next.js | `npm run dev` | `npm start` |
+| Standalone NestJS | `npm run start:dev` | `npm start` |
+| Standalone Go | `npm run start:dev` | `npm run build && npm start` |
+| Monorepo app | `pnpm dev:<name>` | `pnpm start:<name>` |
 
 ## Develop this repo
 
@@ -81,29 +76,6 @@ Requires Node.js 20+ and [pnpm](https://pnpm.io).
 ```bash
 pnpm install
 pnpm test
-pnpm arbi -v
-pnpm arbi create workspace
-# or
-pnpm arbi create workspace my-app
 ```
 
-`pnpm arbi` runs the workspace CLI binary, so `-v` prints only `1.0.1`.
-
-There is no build step. Packages expose TypeScript (`src/*.ts`) directly.
-
-To put `arbi` on your PATH from this checkout, pnpm no longer supports `pnpm link --global`. From `packages/cli`:
-
-```bash
-cd packages/cli
-pnpm add -g .
-cd ../..
-arbi create workspace
-```
-
-If global install complains about `workspace:*` dependencies, skip it and use `pnpm arbi` from this repo instead.
-
-Until `@arbitrat/cli` is published, `pnpm add -g @arbitrat/cli` will 404. Use `pnpm arbi` or the link above.
-
-How to publish (first time and later versions): [PUBLISH.md](./PUBLISH.md).
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for add-ons and tests.
+See [CONTRIBUTING.md](./CONTRIBUTING.md).

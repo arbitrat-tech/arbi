@@ -26,8 +26,8 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${zain.variable} ${dmSans.variable}`}>
-      <body className={dmSans.className}>
+    <html lang="en">
+      <body className={`${zain.variable} ${dmSans.variable} ${dmSans.className}`}>
         <ModalProvider>{children}</ModalProvider>
       </body>
     </html>

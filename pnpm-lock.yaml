@@ -26,6 +26,9 @@ importers:
       '@arbitrat/core':
         specifier: workspace:*
         version: link:../core
+      '@arbitrat/go-generator':
+        specifier: workspace:*
+        version: link:../go-generator
       '@arbitrat/nest-generator':
         specifier: workspace:*
         version: link:../nest-generator
@@ -50,6 +53,12 @@ importers:
       execa:
         specifier: ^9.6.0
         version: 9.6.1
+
+  packages/go-generator:
+    dependencies:
+      '@arbitrat/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/nest-generator:
     dependencies:
