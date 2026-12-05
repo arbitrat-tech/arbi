@@ -1,6 +1,6 @@
 {
   "name": "@arbitrat/go-generator",
-  "version": "1.0.1",
+  "version": "1.1.2",
   "description": "Opinionated Go (chi + sqlc) generator used by @arbitrat/cli.",
   "type": "module",
   "exports": {

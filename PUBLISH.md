@@ -41,7 +41,7 @@ pnpm test
 
 ## Initial publish (first time on npm)
 
-Publish **core first**, then the generators, then the CLI. All packages are currently at `1.0.1`.
+Publish **core first**, then the generators, then the CLI. All packages are currently at `1.1.2`.
 
 ```bash
 cd packages/core && pnpm publish --access public && cd ../..

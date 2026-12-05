@@ -1,6 +1,6 @@
 {
   "name": "@arbitrat/cli",
-  "version": "1.0.1",
+  "version": "1.1.2",
   "description": "Arbitrat workspace CLI. Opinionated generators for Arbitrat engineers.",
   "type": "module",
   "bin": {
