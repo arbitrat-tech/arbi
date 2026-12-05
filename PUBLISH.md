@@ -35,7 +35,7 @@ pnpm test
 
 ## Publish
 
-CLI is currently at `1.1.2`.
+CLI is currently at `1.2.0`.
 
 ```bash
 pnpm install
@@ -64,9 +64,9 @@ arbi -v
 Tag:
 
 ```bash
-git tag v1.1.2
+git tag v1.2.0
 git push origin HEAD
-git push origin v1.1.2
+git push origin v1.2.0
 ```
 
 ## Updates (later versions)
