@@ -50,13 +50,13 @@ Prisma / sqlc / Redis belong on Nest or Go backends. Next does not own persisten
 
 ## Packages
 
-| Package | Role |
-| --- | --- |
-| [`@arbitrat/cli`](./packages/cli) | `arbi` binary |
-| [`@arbitrat/core`](./packages/core) | Filesystem, package.json, Infisical script wrapping, add-on graph |
-| [`@arbitrat/next-generator`](./packages/next-generator) | Next.js generation |
-| [`@arbitrat/nest-generator`](./packages/nest-generator) | NestJS generation |
-| [`@arbitrat/go-generator`](./packages/go-generator) | Go (chi or gin + sqlc) generation |
+| Package | Role | Published |
+| --- | --- | --- |
+| [`@arbitrat/cli`](./packages/cli) | `arbi` binary | Yes (only public package) |
+| [`@arbitrat/core`](./packages/core) | Filesystem, package.json, Infisical script wrapping, add-on graph | No (vendored into CLI on publish) |
+| [`@arbitrat/next-generator`](./packages/next-generator) | Next.js generation | No (vendored into CLI on publish) |
+| [`@arbitrat/nest-generator`](./packages/nest-generator) | NestJS generation | No (vendored into CLI on publish) |
+| [`@arbitrat/go-generator`](./packages/go-generator) | Go (chi or gin + sqlc) generation | No (vendored into CLI on publish) |
 
 ## After generation
 

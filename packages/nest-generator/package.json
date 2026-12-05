@@ -9,9 +9,7 @@
   "types": "./src/index.ts",
   "files": ["src", "templates", "README.md"],
   "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  },
+  "private": true,
   "engines": { "node": ">=20" },
   "dependencies": {
     "@arbitrat/core": "workspace:*"

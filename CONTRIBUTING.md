@@ -1,6 +1,6 @@
 # Contributing
 
-This repo is a pnpm workspace that publishes TypeScript packages for Arbitrat engineers.
+This repo is a pnpm workspace. Engineers install **`@arbitrat/cli`** from npm; `core` and the generators are private workspace packages bundled into that CLI.
 
 ## Local setup
 

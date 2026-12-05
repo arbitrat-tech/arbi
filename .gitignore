@@ -8,3 +8,6 @@ tmp/
 tmp-generated/
 .pnpm-store/
 var/
+packages/cli/vendor/
+packages/cli/package.json.prepack-backup
+*.tgz
